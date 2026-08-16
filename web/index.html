@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SIGNAL — IR Control Deck</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%230a0908' width='64' height='64' rx='14'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ff6a1a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Share+Tech+Mono&family=Tektur:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/app.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="led" id="brandLed"></span>
+      <div>
+        <h1>SIGNAL</h1>
+        <p data-i18n="tagline">IR Control Deck</p>
+      </div>
+    </div>
+    <div class="top-meta">
+      <div class="volume-chip" id="volumeChip">
+        <span data-i18n="volume">VOL</span>
+        <div class="meter"><i id="volumeFill"></i></div>
+        <b id="volumeValue">--</b>
+      </div>
+      <div class="route-chip" id="routeChip">
+        <span data-i18n="output">OUT</span>
+        <b id="outputName">—</b>
+        <span data-i18n="input">MIC</span>
+        <b id="inputName">—</b>
+      </div>
+      <div class="lang-switch" role="group">
+        <button type="button" data-lang="tr">TR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="deck">
+    <aside class="rail">
+      <section class="panel">
+        <div class="panel-kicker" data-i18n="link">LINK</div>
+        <h2 data-i18n="arduino">Arduino</h2>
+        <label class="field">
+          <span data-i18n="port">COM port</span>
+          <div class="row">
+            <select id="portSelect"></select>
+            <button class="icon-btn" id="refreshPorts" type="button" title="Refresh">↻</button>
+          </div>
+        </label>
+        <button class="primary-btn" id="connectBtn" type="button" data-i18n="connect">Connect</button>
+        <p class="status-line" id="connectionStatus" data-i18n="disconnected">Not linked</p>
+        <label class="check">
+          <input type="checkbox" id="autoConnect" />
+          <span data-i18n="autoConnect">Remember and auto-connect</span>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="startWithWindows" />
+          <span data-i18n="startWithWindows">Start with Windows</span>
+        </label>
+      </section>
+
+      <section class="panel capture">
+        <div class="panel-kicker" data-i18n="capture">CAPTURE</div>
+        <h2 data-i18n="lastSignal">Last signal</h2>
+        <div class="hex-stage">
+          <div class="hex" id="lastCode">————</div>
+          <div class="sweep"></div>
+        </div>
+        <button class="ghost-btn" id="learnBtn" type="button" data-i18n="learn">Learn a button</button>
+      </section>
+    </aside>
+
+    <main class="stage">
+      <div class="stage-head">
+        <div>
+          <div class="panel-kicker" data-i18n="map">MAP</div>
+          <h2 data-i18n="mappings">Remote map</h2>
+        </div>
+        <div class="stage-actions">
+          <input id="search" type="search" data-i18n-placeholder="search" placeholder="Search mappings" />
+          <button class="primary-btn" id="addBtn" type="button" data-i18n="add">Map button</button>
+        </div>
+      </div>
+      <div class="keys" id="keyGrid"></div>
+    </main>
+
+    <aside class="feed-col">
+      <section class="panel feed-panel">
+        <div class="feed-head">
+          <div>
+            <div class="panel-kicker" data-i18n="live">LIVE</div>
+            <h2 data-i18n="feed">Signal log</h2>
+          </div>
+          <button class="text-btn" id="clearLog" type="button" data-i18n="clear">Clear</button>
+        </div>
+        <div class="scope" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <ol class="feed" id="feed"></ol>
+      </section>
+    </aside>
+  </div>
+
+  <div class="overlay hidden" id="editorOverlay">
+    <form class="editor" id="editorForm">
+      <header>
+        <div>
+          <div class="panel-kicker" id="editorKicker">MAP</div>
+          <h3 id="editorTitle">Map button</h3>
+        </div>
+        <button type="button" class="icon-btn" id="closeEditor">✕</button>
+      </header>
+      <div class="editor-layout">
+        <div class="editor-meta">
+          <div class="editor-grid">
+            <label class="field">
+              <span data-i18n="name">Name</span>
+              <input id="fieldName" required maxlength="60" />
+            </label>
+            <label class="field">
+              <span data-i18n="notes">Note</span>
+              <textarea id="fieldNotes" maxlength="160" rows="2" data-i18n-placeholder="notesHint" placeholder="e.g. TV remote · OK"></textarea>
+            </label>
+          </div>
+          <div class="field codes-field">
+            <div class="event-head">
+              <span data-i18n="irCodes">Remote buttons</span>
+              <button type="button" class="ghost-btn slim" id="addCodeBtn" data-i18n="addCode">Add button</button>
+            </div>
+            <div class="code-list" id="codeList"></div>
+          </div>
+          <label class="check tight">
+            <input type="checkbox" id="fieldEnabled" checked />
+            <span data-i18n="enabled">Enabled</span>
+          </label>
+        </div>
+        <div class="events" id="eventEditors"></div>
+      </div>
+      <footer>
+        <button type="button" class="danger-btn hidden" id="deleteBtn" data-i18n="delete">Delete</button>
+        <div class="spacer"></div>
+        <button type="button" class="ghost-btn" id="cancelEditor" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary-btn" data-i18n="save">Save</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="overlay hidden" id="learnOverlay">
+    <div class="learn-card">
+      <div class="ir-orb"></div>
+      <h3 data-i18n="learnTitle">Point the remote</h3>
+      <p data-i18n="learnBody">Press any button. SIGNAL will lock the IR code.</p>
+      <button class="ghost-btn" id="cancelLearn" type="button" data-i18n="cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="confirmOverlay">
+    <div class="confirm-card">
+      <h3 data-i18n="shutdownTitle">Shutdown computer?</h3>
+      <p data-i18n="shutdownBody">This will power off Windows in 5 seconds.</p>
+      <div class="row end">
+        <button class="ghost-btn" id="cancelShutdown" type="button" data-i18n="cancel">Cancel</button>
+        <button class="danger-btn" id="confirmShutdown" type="button" data-i18n="shutdown">Shutdown</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="appList"></datalist>
+  <script src="/assets/js/app.js"></script>
+</body>
+</html>
