@@ -97,9 +97,27 @@ controller = IRController(on_event=on_ir_event, log=log_message)
 executor = TaskExecutor(log=log_message)
 
 
+async def _auto_connect() -> None:
+    port = store.app.get("last_port") or ""
+    if not port:
+        return
+    baudrate = int(store.app.get("baudrate") or 9600)
+    for attempt in range(8):
+        if controller.connected:
+            return
+        ok = await asyncio.to_thread(controller.connect, port, baudrate)
+        if ok:
+            hub.emit({"type": "state", **snapshot()})
+            return
+        await asyncio.sleep(2)
+    log_message(f"Auto-connect failed: {port}", "warn")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     hub.bind(asyncio.get_running_loop())
+    if store.app.get("auto_connect") and store.app.get("last_port"):
+        asyncio.create_task(_auto_connect())
     yield
     executor.release_all()
     controller.disconnect()

@@ -9,7 +9,8 @@ import time
 import webbrowser
 from typing import Optional
 
-from src.server import app
+from src.server import app, store
+from src import startup
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -60,22 +61,33 @@ def acquire_mutex() -> bool:
     return ctypes.windll.kernel32.GetLastError() != ERROR_ALREADY_EXISTS
 
 
+def _refresh_startup() -> None:
+    if not (store.app.get("start_with_windows") or startup.is_enabled()):
+        return
+    try:
+        startup.enable()
+    except Exception as exc:
+        print(f"Startup registration failed: {exc}", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="SIGNAL IR Control Deck")
     parser.add_argument("--browser", action="store_true", help="Open the web UI once")
     parser.add_argument("--window", action="store_true", help="Open a desktop window")
     parser.add_argument("--no-tray", action="store_true", help="Run server without a tray icon")
     parser.add_argument("--no-window", action="store_true", help="Alias for --no-tray")
+    parser.add_argument("--startup", action="store_true", help="Launched at Windows logon")
     args = parser.parse_args()
     no_tray = args.no_tray or args.no_window
 
     already = server_already_running()
     thread: Optional[threading.Thread] = None
     if not already:
-        thread = threading.Thread(target=run_server, daemon=True)
+        thread = threading.Thread(target=run_server, daemon=False)
         thread.start()
-        if not wait_for_server():
-            print("Server failed to start. Try: python run.py --no-tray")
+        timeout = 20.0 if args.startup else 8.0
+        if not wait_for_server(timeout=timeout):
+            print("Server failed to start. Try: python run.py --no-tray", flush=True)
             return
 
     if args.window:
@@ -106,13 +118,27 @@ def main() -> None:
         return
 
     if not acquire_mutex():
-        webbrowser.open(URL)
+        if not args.startup:
+            webbrowser.open(URL)
         return
 
-    print(f"SIGNAL running at {URL}")
+    _refresh_startup()
+    print(f"SIGNAL running at {URL}", flush=True)
     from src.tray import run_tray
 
-    run_tray(on_quit=stop_server)
+    last_error = None
+    for attempt in range(8 if args.startup else 3):
+        try:
+            run_tray(on_quit=stop_server)
+            return
+        except Exception as exc:
+            last_error = exc
+            print(f"Tray start failed ({attempt + 1}): {exc}", flush=True)
+            time.sleep(2)
+
+    print(f"Running without tray: {last_error}", flush=True)
+    if thread:
+        thread.join()
 
 
 if __name__ == "__main__":
